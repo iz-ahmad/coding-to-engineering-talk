@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speech Notes — From Coding to Engineering</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400;1,9..40,500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #FDFCFB;
+            --card-bg: #FFFFFF;
+            --text: #1C1C1E;
+            --text-muted: #6E6E73;
+            --text-light: #8E8E93;
+            --accent: #E8601A;
+            --accent-light: #FFF3EC;
+            --border: #EAEAEA;
+        }
+
+        html, body {
+            width: 100%; height: 100%;
+            overflow: hidden;
+            font-family: 'DM Sans', sans-serif;
+            color: var(--text);
+            background: var(--bg);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Progress bar */
+        #progress-bar {
+            position: fixed; top: 0; left: 0;
+            height: 3px;
+            background: var(--accent);
+            transition: width 0.4s ease;
+            z-index: 100;
+            border-radius: 0 2px 2px 0;
+        }
+
+        /* Top bar */
+        #top-bar {
+            position: fixed; top: 3px; left: 0; right: 0;
+            height: 52px;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 28px;
+            z-index: 90;
+            background: var(--bg);
+            border-bottom: 1px solid var(--border);
+        }
+        .top-label {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.82rem; font-weight: 600;
+            color: var(--text-muted);
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .top-label span {
+            color: var(--accent);
+            font-weight: 700;
+        }
+        .top-counter {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.82rem; font-weight: 500;
+            color: var(--text-light);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Notes container */
+        #notes-container {
+            position: absolute;
+            top: 55px; bottom: 0; left: 0; right: 0;
+            overflow: hidden;
+        }
+
+        /* Individual note */
+        .note {
+            position: absolute; inset: 0;
+            padding: 36px 28px 90px;
+            overflow-y: auto;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateX(40px);
+            transition: opacity 0.35s ease, transform 0.35s ease, visibility 0s 0.35s;
+            z-index: 1;
+        }
+        .note.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(0);
+            transition: opacity 0.35s ease, transform 0.35s ease, visibility 0s 0s;
+            z-index: 2;
+        }
+        .note.exit-left {
+            opacity: 0;
+            transform: translateX(-40px);
+            transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s 0.25s;
+        }
+        .note.exit-right {
+            opacity: 0;
+            transform: translateX(40px);
+            transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s 0.25s;
+        }
+
+        /* Note slide label */
+        .note-slide-label {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.75rem; font-weight: 600;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 8px;
+        }
+
+        /* Note heading */
+        .note-heading {
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            font-size: 1.65rem;
+            color: var(--text);
+            margin-bottom: 24px;
+            line-height: 1.2;
+        }
+
+        /* Note body text */
+        .note-body {
+            font-size: 1.18rem;
+            line-height: 1.8;
+            color: var(--text);
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .note-body em {
+            font-style: italic;
+            color: var(--text-muted);
+        }
+
+        /* Bottom nav */
+        #bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            height: 68px;
+            display: flex; align-items: center; justify-content: center;
+            gap: 14px;
+            background: linear-gradient(to top, var(--bg) 60%, transparent);
+            z-index: 90;
+            padding-bottom: env(safe-area-inset-bottom, 0);
+        }
+        .nav-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--border);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none; outline: none;
+        }
+        .nav-dot:hover { background: var(--text-light); }
+        .nav-dot.active {
+            background: var(--accent);
+            width: 26px; border-radius: 4px;
+        }
+
+        /* Swipe hint */
+        #swipe-hint {
+            position: fixed;
+            bottom: 76px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.7rem;
+            color: var(--text-light);
+            opacity: 0.5;
+            z-index: 90;
+            transition: opacity 0.4s;
+            white-space: nowrap;
+        }
+
+        /* Responsive */
+        @media (min-width: 768px) {
+            .note { padding: 44px 60px 90px; }
+            .note-heading { font-size: 1.85rem; }
+            .note-body { font-size: 1.28rem; }
+            #top-bar { padding: 0 48px; }
+        }
+        @media (min-width: 1100px) {
+            .note { padding: 48px 120px 90px; }
+            .note-body { font-size: 1.32rem; line-height: 1.85; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .note, .note.active, .note.exit-left, .note.exit-right {
+                transition: opacity 0.15s ease !important;
+                transform: none !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="progress-bar"></div>
+
+    <header id="top-bar">
+        <div class="top-label">Speech Notes &mdash; <span>Note <span id="current-num">1</span></span></div>
+        <div class="top-counter"><span id="current-num2">1</span> / 10</div>
+    </header>
+
+    <div id="notes-container">
+
+        <!-- Note 1 — Slide: Title -->
+        <div class="note active" data-note="0">
+            <p class="note-slide-label">Slide 1 &mdash; Title</p>
+            <h2 class="note-heading">From Coding to Engineering</h2>
+            <div class="note-body">Good evening everyone!
+
+Today, almost all of us use AI tools or AI agents in our day-to-day coding. Some use them occasionally, others rely on them heavily - but almost everyone uses them.
+And if we're honest, there are times when we are accepting AI-generated code without even reviewing it carefully, because - it's fast.</div>
+        </div>
+
+        <!-- Note 2 — Slide: The Shift -->
+        <div class="note" data-note="1">
+            <p class="note-slide-label">Slide 2 &mdash; The Shift</p>
+            <h2 class="note-heading">AI Writes Code Faster</h2>
+            <div class="note-body">A few years ago, being a better developer often meant writing code faster.
+Today...
+AI is probably the fastest coder in this room!
+So, we need to recognize the massive shift in the industry that's already happening.
+Now, the real question is -
+If speed is no longer our advantage...
+then what should we, software engineers become?</div>
+        </div>
+
+        <!-- Note 3 — Slide: The Core Idea -->
+        <div class="note" data-note="2">
+            <p class="note-slide-label">Slide 3 &mdash; The Core Idea</p>
+            <h2 class="note-heading">Becoming Better Engineers</h2>
+            <div class="note-body">The answer is not to compete with AI.
+I think, the answer is to become better engineers.
+Because...
+AI replaces typing, but doesn't replace our thinking.
+And I believe this is where our profession is heading.
+The value of software engineers is moving upward - from "implementation" to "judgment".</div>
+        </div>
+
+        <!-- Note 4 — Slide: Five Habits -->
+        <div class="note" data-note="3">
+            <p class="note-slide-label">Slide 4 &mdash; Five Habits</p>
+            <h2 class="note-heading">Five Habits That Can't Be Automated</h2>
+            <div class="note-body">If that's true, then the skills that make us valuable are changing as well.
+So we need to develop the skills, or habits that AI can't replace.
+I believe there are five of them..</div>
+        </div>
+
+        <!-- Note 5 — Slide: Habit #1 -->
+        <div class="note" data-note="4">
+            <p class="note-slide-label">Slide 5 &mdash; Habit #1</p>
+            <h2 class="note-heading">Asking More</h2>
+            <div class="note-body">One thing AI is incredibly good at is - answering.
+But.. 
+it mostly answers the questions we ask.
+The quality of the solution depends on the quality of the questions.
+So, before jumping into implementation...
+
+Ask:
+* What problem are we actually solving?
+* Who is exactly the user?
+* What are the edge cases?
+* Is there any security risks there?
+* Is there already a simpler solution?
+etc.
+
+The more thoughtful our questions are, the better AI performs.
+More importantly... The better engineers we become.
+Because engineering has always been about understanding problems correctly, before solving them.</div>
+        </div>
+
+        <!-- Note 6 — Slide: Habit #2 -->
+        <div class="note" data-note="5">
+            <p class="note-slide-label">Slide 6 &mdash; Habit #2</p>
+            <h2 class="note-heading">Exercising Judgment</h2>
+            <div class="note-body">Today AI can generate a Laravel action.
+A migration.
+A test.
+Even a complete feature.
+But.. 
+should we merge it?
+is it secure?
+Does it follow our team's conventions?
+Will it still make sense a year from now?
+Those aren't AI questions.
+Rather they're engineering questions and that's still our responsibility.
+
+We need to read the code.
+Verify the logic.
+Think about UX, Security, Performance, Maintainability, and Architecture.
+And one more thing that's difficult to replaced by AI...
+Taste.
+Sometimes two solutions both work.
+But one feels cleaner.
+One is easier to extend.
+One matches the rest of the codebase.
+AI can suggest.
+But judgment has to come from us, backed by enough brainstorming.</div>
+        </div>
+
+        <!-- Note 7 — Slide: Habit #3 -->
+        <div class="note" data-note="6">
+            <p class="note-slide-label">Slide 7 &mdash; Habit #3</p>
+            <h2 class="note-heading">Taking Ownership</h2>
+            <div class="note-body">AI generated the code.
+Even deployed successfully.
+That's great.
+But.. 
+when production goes down at 2 AM...
+Who gets the call? Who owns the incident?
+Not ChatGPT.
+Not Claude.
+Us.
+Ownership means caring about the entire outcome.
+Not just whether the code runs.
+
+Did we properly solve the customer's problem?
+Can the next developer understand it easily?
+Can we maintain it six months later comfortably?
+We have to think about these things.
+Engineering doesn't end when the code is generated.
+It ends when the problem is solved well.</div>
+        </div>
+
+        <!-- Note 8 — Slide: Habit #4 -->
+        <div class="note" data-note="7">
+            <p class="note-slide-label">Slide 8 &mdash; Habit #4</p>
+            <h2 class="note-heading">Communicating Effectively</h2>
+            <div class="note-body">Software isn't built alone.
+We have to work with product managers.
+Designers.
+QA.
+Stakeholders.
+Customers.
+AI definitely can help us write code.
+But...
+The biggest challenge isn't writing the code.
+Rather it is - understanding what people actually need.
+
+The best engineer isn't always the one who writes the most code.
+It's often the one who communicates well to reduce misunderstandings.
+Clarifies requirements to make better decisions.
+And helps the whole team move faster.
+AI can never understand humans better than humans.</div>
+        </div>
+
+        <!-- Note 9 — Slide: Habit #5 -->
+        <div class="note" data-note="8">
+            <p class="note-slide-label">Slide 9 &mdash; Habit #5</p>
+            <h2 class="note-heading">Learning and Practicing</h2>
+            <div class="note-body">As AI gets better,
+we'll naturally rely on it more and more.
+But.. 
+we can't outsource our learning.
+If we stop learning and thinking...
+Eventually we'll stop improving.
+
+So, we should still practice deliberately.
+Sometimes by solving a problem ourselves.
+Sometimes by building a feature without AI.
+Occasionally by solving algorithms or debugging challenges on our own.
+Not because AI can't do it.
+But because those exercises sharpen the way we think.
+Just like calculators didn't eliminate the need to learn mathematics...
+AI shouldn't eliminate the need to learn software engineering.
+And we must keep learning new things - databases, system design, architecture, or anything else that helps us grow as engineers.</div>
+        </div>
+
+        <!-- Note 10 — Slide: Closing -->
+        <div class="note" data-note="9">
+            <p class="note-slide-label">Slide 10 &mdash; Closing</p>
+            <h2 class="note-heading">The Future Software Engineer</h2>
+            <div class="note-body">So...
+What does the future software engineer look like?
+Someone who asks better questions.
+Exercises better judgment.
+Owns the outcomes.
+Communicates clearly.
+And keeps practicing and learning deliberately.
+
+AI will continue getting better.
+Probably much better than we can imagine.
+But that's okay.
+Because our goal was never to become faster typists.
+Our goal has always been to solve meaningful problems - by knowing what to ask, what to accept, and what to reject. 
+And I think that's exactly what great engineers will continue doing.
+
+Thank you.</div>
+        </div>
+
+    </div>
+
+    <div id="swipe-hint">Tap or swipe to navigate</div>
+
+    <nav id="bottom-nav" aria-label="Note navigation">
+        <!-- dots generated by JS -->
+    </nav>
+
+    <script>
+        var notes = document.querySelectorAll('.note');
+        var totalNotes = notes.length;
+        var currentNote = 0;
+        var isAnimating = false;
+
+        var progressBar = document.getElementById('progress-bar');
+        var currentNumEl = document.getElementById('current-num');
+        var currentNum2El = document.getElementById('current-num2');
+        var bottomNav = document.getElementById('bottom-nav');
+        var swipeHint = document.getElementById('swipe-hint');
+
+        // Build dots
+        for (var i = 0; i < totalNotes; i++) {
+            var dot = document.createElement('button');
+            dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+            dot.setAttribute('aria-label', 'Note ' + (i + 1));
+            dot.addEventListener('click', (function(idx) {
+                return function() { goToNote(idx); };
+            })(i));
+            bottomNav.appendChild(dot);
+        }
+
+        function updateUI() {
+            var pct = ((currentNote + 1) / totalNotes) * 100;
+            progressBar.style.width = pct + '%';
+            currentNumEl.textContent = currentNote + 1;
+            currentNum2El.textContent = currentNote + 1;
+            var dots = bottomNav.querySelectorAll('.nav-dot');
+            for (var i = 0; i < dots.length; i++) {
+                dots[i].classList.toggle('active', i === currentNote);
+            }
+        }
+
+        function showNote(idx, direction) {
+            if (idx < 0 || idx >= totalNotes || idx === currentNote || isAnimating) return;
+            isAnimating = true;
+
+            var oldNote = notes[currentNote];
+            var newNote = notes[idx];
+
+            // Determine exit class for old note
+            oldNote.classList.remove('active');
+            oldNote.classList.add(direction === 'next' ? 'exit-left' : 'exit-right');
+
+            // Prepare new note entry position
+            newNote.style.transition = 'none';
+            newNote.style.transform = direction === 'next' ? 'translateX(40px)' : 'translateX(-40px)';
+            newNote.style.opacity = '0';
+            newNote.style.visibility = 'visible';
+
+            // Force reflow
+            void newNote.offsetWidth;
+
+            // Animate in
+            newNote.style.transition = '';
+            newNote.classList.add('active');
+            newNote.style.transform = '';
+            newNote.style.opacity = '';
+
+            currentNote = idx;
+            updateUI();
+
+            // Scroll new note to top
+            newNote.scrollTop = 0;
+
+            setTimeout(function() {
+                oldNote.classList.remove('exit-left', 'exit-right');
+                oldNote.style.visibility = '';
+                isAnimating = false;
+            }, 360);
+        }
+
+        function goToNote(idx) {
+            var dir = idx > currentNote ? 'next' : 'prev';
+            showNote(idx, dir);
+        }
+
+        function goNext() { showNote(currentNote + 1, 'next'); }
+        function goPrev() { showNote(currentNote - 1, 'prev'); }
+
+        // Keyboard
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                e.preventDefault(); goNext();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault(); goPrev();
+            }
+        });
+
+        // Click on note area
+        document.getElementById('notes-container').addEventListener('click', function(e) {
+            // Don't trigger if clicking on scrollbar area or if target is inside a scrollable area that's actually scrolling
+            var rect = this.getBoundingClientRect();
+            var clickX = e.clientX - rect.left;
+            var midX = rect.width / 2;
+            if (clickX < midX) {
+                goPrev();
+            } else {
+                goNext();
+            }
+        });
+
+        // Touch swipe
+        var touchStartX = 0, touchStartY = 0, touchMoved = false;
+        document.addEventListener('touchstart', function(e) {
+            touchStartX = e.changedTouches[0].screenX;
+            touchStartY = e.changedTouches[0].screenY;
+            touchMoved = false;
+        }, { passive: true });
+        document.addEventListener('touchmove', function(e) {
+            touchMoved = true;
+        }, { passive: true });
+        document.addEventListener('touchend', function(e) {
+            if (!touchMoved) return;
+            var dx = e.changedTouches[0].screenX - touchStartX;
+            var dy = e.changedTouches[0].screenY - touchStartY;
+            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
+                if (dx < 0) goNext(); else goPrev();
+            }
+        }, { passive: true });
+
+        // Fade out swipe hint
+        setTimeout(function() {
+            if (swipeHint) swipeHint.style.opacity = '0';
+        }, 3500);
+
+        updateUI();
+    </script>
+</body>
+</html>
